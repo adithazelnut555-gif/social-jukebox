@@ -1,10 +1,10 @@
-name: Social Jukebox Android APK
+name: OA Jukebox Android APK
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feature/social-jukebox-requests
+      - feature/oa-jukebox-host-requests
 
 permissions:
   contents: read
@@ -13,25 +13,21 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
-
-      - name: Build APK
+      - name: Build OA Jukebox APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleProdDebug --stacktrace
-
-      - name: Upload APK
+          ./gradlew :app:assembleDevDebug --stacktrace
+      - name: Upload OA Jukebox APK
         uses: actions/upload-artifact@v4
         with:
-          name: social-jukebox-android-debug-apk
-          path: app/build/outputs/apk/prod/debug/*.apk
+          name: oa-jukebox-debug-apk
+          path: app/build/outputs/apk/dev/debug/*.apk
           if-no-files-found: error
           retention-days: 14
