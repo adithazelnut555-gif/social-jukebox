@@ -23,17 +23,6 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Accept Android SDK licenses
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses
-
-      - name: Install Android SDK packages
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1"
-
       - name: Build APK
         run: |
           chmod +x ./gradlew
