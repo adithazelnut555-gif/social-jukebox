@@ -62,6 +62,7 @@ func main() {
 	mux.HandleFunc("GET /api/parties/{code}", handleGetParty)
 	mux.HandleFunc("GET /api/parties/{code}/preview", handlePreviewParty)
 	mux.HandleFunc("POST /api/parties/{code}/leave", handleLeaveParty)
+	mux.HandleFunc("POST /api/parties/{code}/request", handleWebSongRequest)
 
 	// Open-app counter
 	mux.HandleFunc("POST /api/presence", handlePresence)
@@ -1400,4 +1401,68 @@ func heartbeatPass() {
 			hubInst.DropParty(code)
 		}
 	}
+}
+
+
+type webSongRequestPayload struct {
+	Title     string `json:"title"`
+	Artist    string `json:"artist"`
+	Requester string `json:"requester"`
+}
+
+func handleWebSongRequest(w http.ResponseWriter, r *http.Request) {
+	code := codes.Normalise(r.PathValue("code"))
+	if len(code) != codes.CodeLength {
+		jsonError(w, http.StatusBadRequest, "invalid_code", "Invalid party code.")
+		return
+	}
+	p, err := store.Get(code)
+	if err != nil {
+		jsonError(w, http.StatusNotFound, "party_not_found", "Party not found or inactive.")
+		return
+	}
+	var payload webSongRequestPayload
+	if !decodeJSONBody(w, r, &payload) {
+		return
+	}
+	title := strings.TrimSpace(payload.Title)
+	artist := strings.TrimSpace(payload.Artist)
+	requester := strings.TrimSpace(payload.Requester)
+	if title == "" {
+		jsonError(w, http.StatusBadRequest, "missing_title", "Song title is required.")
+		return
+	}
+	if len(title) > 200 {
+		title = title[:200]
+	}
+	if len(artist) > 120 {
+		artist = artist[:120]
+	}
+	if requester == "" {
+		requester = "Web Guest"
+	} else if len(requester) > 60 {
+		requester = requester[:60]
+	}
+
+	p.Lock()
+	p.Touch()
+	p.Unlock()
+
+	hubInst.Broadcast(p.Code, map[string]interface{}{
+		"type":      "songRequest",
+		"code":      p.Code,
+		"title":     title,
+		"artist":    artist,
+		"requester": requester,
+		"source":    "web",
+		"sentAtMs":  clock.NowMs(),
+	}, "")
+
+	jsonResponse(w, http.StatusAccepted, map[string]interface{}{
+		"ok":        true,
+		"code":      p.Code,
+		"title":     title,
+		"artist":    artist,
+		"requester": requester,
+	})
 }
