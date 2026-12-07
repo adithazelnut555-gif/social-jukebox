@@ -1337,7 +1337,7 @@ func activityFrame(member *party.Member, action string, frame map[string]interfa
 func queueFrame(p *party.Party) map[string]interface{} {
 	return map[string]interface{}{
 		"type":     protocol.FrameQueue,
-		"queue":    p.Playback.QueueToWire(),
+		"queue":    p.QueueWithVotesWire(),
 		"serverMs": clock.NowMs(),
 	}
 }

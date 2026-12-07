@@ -809,7 +809,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		"hostOnlyControl": p.HostOnlyControl,
 		"members":         membersWire,
 		"playback":        p.Playback.ToWire(now),
-		"queue":           p.Playback.QueueToWire(),
+		"queue":           p.QueueWithVotesWire(),
 		"serverMs":        now,
 	}
 }
