@@ -185,6 +185,9 @@ interface PlayerHost {
      */
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
+
+    fun approvePartyRequest(requestId: String) = Unit
+    fun rejectPartyRequest(requestId: String) = Unit
 }
 
 private val NoCast = MutableStateFlow(CastUi())

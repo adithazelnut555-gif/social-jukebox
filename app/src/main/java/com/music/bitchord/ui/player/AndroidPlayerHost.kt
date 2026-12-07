@@ -188,6 +188,14 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
 
+    override fun approvePartyRequest(requestId: String) {
+        ListenTogether.approveRequest(requestId)
+    }
+
+    override fun rejectPartyRequest(requestId: String) {
+        ListenTogether.rejectRequest(requestId)
+    }
+
     override fun selectWatchOutput() {
         // One speaker at a time: a receiver lets go first, quietly, and the
         // watch picks the queue up from where the phone's player is.

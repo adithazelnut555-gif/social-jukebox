@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.music.bitchord.data.listentogether.JamInvite
-import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.PartySongRequest
 import com.music.bitchord.ui.haptics.Haptic
@@ -103,8 +102,8 @@ internal fun ListenTogetherMembersSheet(
                 state.pendingRequests.forEach { req ->
                     PendingRequestRow(
                         request = req,
-                        onApprove = { ListenTogether.approveRequest(req.id) },
-                        onReject = { ListenTogether.rejectRequest(req.id) },
+                        onApprove = { PlayerPlatform.host.approvePartyRequest(req.id) },
+                        onReject = { PlayerPlatform.host.rejectPartyRequest(req.id) },
                     )
                 }
             }
