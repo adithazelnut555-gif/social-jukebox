@@ -356,6 +356,12 @@ export const party = {
   kick: (memberId: string) => control('kick', { memberId }),
   setAutoplay: (enabled: boolean) => control('setAutoplay', { enabled }),
   setHostOnlyControl: (enabled: boolean) => control('setHostOnlyControl', { enabled }),
+  queueRequest: (track: PartyTrack) => control('queueRequest', { track }),
+  queueRequestApprove: (requestId: string, playNext = false, adminPin?: string) =>
+    control('queueRequestApprove', { requestId, playNext, ...(adminPin && { adminPin }) }),
+  queueRequestReject: (requestId: string, adminPin?: string) =>
+    control('queueRequestReject', { requestId, ...(adminPin && { adminPin }) }),
+  vote: (videoId: string) => control('vote', { videoId }),
 };
 
 // ---- The playhead ------------------------------------------------------------------

@@ -142,6 +142,10 @@ func (p *PlaybackState) touchQueue(memberId *string) {
 	p.UpdatedAtMs = clock.NowMs()
 }
 
+func (p *PlaybackState) TouchQueue(memberId *string) {
+	p.touchQueue(memberId)
+}
+
 func (p *PlaybackState) Play(memberId *string, positionMs *int64) {
 	now := clock.NowMs()
 	startAt := p.PositionAt(now)
@@ -533,6 +537,7 @@ type Party struct {
 	// seconds. It travels with MaxMembers on the members frame instead, which
 	// is only sent when something about the membership actually changes.
 	HostOnlyControl bool
+	Jukebox         *JukeboxState
 	CreatedAtMs     int64
 	TouchedAtMs     int64
 	EmptySinceMs    *int64
@@ -553,6 +558,7 @@ func NewPartyWithMaxMembers(code string, maxMembers int) *Party {
 		Members:      make(map[string]*Member),
 		Playback:     NewPlaybackState(),
 		MaxMembers:   maxMembers,
+		Jukebox:      NewJukeboxState(),
 		CreatedAtMs:  now,
 		TouchedAtMs:  now,
 		EmptySinceMs: &empty,

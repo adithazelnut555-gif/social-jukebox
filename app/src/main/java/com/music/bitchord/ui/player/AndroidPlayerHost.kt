@@ -306,6 +306,7 @@ private fun ListenTogether.State.toPartyUi() = PartyUi(
     members = members,
     you = you,
     code = code,
+    pendingRequests = queue.pendingRequests,
 )
 
 /**

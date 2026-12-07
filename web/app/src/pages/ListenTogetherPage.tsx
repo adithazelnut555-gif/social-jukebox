@@ -294,10 +294,366 @@ function InParty() {
         </>
       )}
 
+      <JukeboxPanel state={state} isHost={isHost} />
+
+      <JukeboxPanel state={state} isHost={isHost} />
+
       <button className="mx-4 mt-6 inline-flex items-center gap-1.5 type-body-emphasized text-red" onClick={() => void leaveParty().then(() => navigate('/settings/listen-together'))}>
         <LogOut size={15} />
         Leave Party
       </button>
+    </>
+  );
+}
+
+const OA_ADMIN_PIN = '1234';
+
+function JukeboxPanel({ state, isHost }: { state: ReturnType<typeof useParty>; isHost: boolean }) {
+  const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
+  const [videoId, setVideoId] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [activePin, setActivePin] = useState<string | undefined>(undefined);
+  const [pinError, setPinError] = useState('');
+
+  const canModerate = isHost || Boolean(activePin);
+  const accountKey = state.you?.userId || state.you?.memberId || '';
+  const pending = state.queue.pendingRequests ?? [];
+  const upcoming = state.queue.items.slice(Math.max(0, state.queue.index + 1));
+
+  const submitRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+    const rawId = videoId.trim();
+    const extractedId =
+      rawId.includes('v=') ? rawId.split('v=')[1].split('&')[0] : rawId || `oa-${Date.now()}`;
+    party.queueRequest({
+      videoId: extractedId,
+      title: cleanTitle,
+      artist: artist.trim() || 'OA Lab',
+      thumbnailUrl: null,
+      durationMs: null,
+      fromAutoplay: false,
+    });
+    setTitle('');
+    setArtist('');
+    setVideoId('');
+  };
+
+  const unlockPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === OA_ADMIN_PIN) {
+      setActivePin(pinInput.trim());
+      setPinError('');
+      setPinInput('');
+    } else {
+      setPinError('PIN admin salah.');
+    }
+  };
+
+  return (
+    <>
+      <h2 className={settingsUi.sectionHeader}>OA Jukebox · Request Lagu</h2>
+      <form className={settingsUi.group} onSubmit={submitRequest}>
+        <label className={settingsUi.controlRow}>
+          <span>Judul Lagu</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Contoh: Multo"
+            value={title}
+            onChange={(e) => setTitle(e.currentTarget.value)}
+          />
+        </label>
+        <label className={settingsUi.controlRow}>
+          <span>Artis</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Opsional"
+            value={artist}
+            onChange={(e) => setArtist(e.currentTarget.value)}
+          />
+        </label>
+        <label className={settingsUi.controlRow}>
+          <span>Link / Video ID</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Opsional (YouTube link/ID)"
+            value={videoId}
+            onChange={(e) => setVideoId(e.currentTarget.value)}
+          />
+        </label>
+        <div className={settingsUi.row}>
+          <span className={settingsUi.rowDetail}>Request masuk ke daftar approval host/admin.</span>
+          <button className={primary} type="submit" disabled={!title.trim()}>
+            Request
+          </button>
+        </div>
+      </form>
+
+      <h2 className={settingsUi.sectionHeader}>Vote Antrean (1 Akun = 1 Vote)</h2>
+      <section className={settingsUi.group}>
+        {upcoming.length === 0 ? (
+          <div className={settingsUi.row}>
+            <span className={settingsUi.rowDetail}>Belum ada lagu di antrean berikutnya.</span>
+          </div>
+        ) : (
+          upcoming.map((item, idx) => {
+            const voters = item.voters ?? [];
+            const hasVoted = accountKey ? voters.includes(accountKey) : false;
+            const votes = item.voteCount ?? voters.length;
+            return (
+              <div key={`${item.videoId}-${idx}`} className={settingsUi.row}>
+                <span className={settingsUi.rowText}>
+                  <span>
+                    #{idx + 1} · {item.title}
+                  </span>
+                  <span className={settingsUi.rowDetail}>
+                    {item.artist || 'Unknown'} · {votes} vote
+                  </span>
+                </span>
+                <button
+                  className={primary}
+                  type="button"
+                  onClick={() => party.vote(item.videoId)}
+                >
+                  {hasVoted ? `Voted (${votes})` : `Vote (${votes})`}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      <h2 className={settingsUi.sectionHeader}>Admin Approval (PIN)</h2>
+      <section className={settingsUi.group}>
+        {!canModerate ? (
+          <form className={settingsUi.controlRow} onSubmit={unlockPin}>
+            <span>PIN Admin</span>
+            <span className="flex gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                className="w-[100px] rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] text-center type-body text-primary"
+                placeholder="PIN"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.currentTarget.value)}
+              />
+              <button className={primary} type="submit">
+                Buka
+              </button>
+            </span>
+          </form>
+        ) : pending.length === 0 ? (
+          <div className={settingsUi.row}>
+            <span className={settingsUi.rowDetail}>Tidak ada request lagu menunggu approval.</span>
+          </div>
+        ) : (
+          pending.map((req) => (
+            <div key={req.id} className={settingsUi.row}>
+              <span className={settingsUi.rowText}>
+                <span>{req.track.title}</span>
+                <span className={settingsUi.rowDetail}>
+                  {req.track.artist || 'Unknown'} · req: {req.requestedByName}
+                </span>
+              </span>
+              <span className="flex gap-2">
+                <button
+                  className={primary}
+                  type="button"
+                  onClick={() => party.queueRequestApprove(req.id, false, activePin)}
+                >
+                  Approve
+                </button>
+                <button
+                  className="flex-none rounded-pill bg-quaternary px-3 py-1.5 type-body-emphasized text-red"
+                  type="button"
+                  onClick={() => party.queueRequestReject(req.id, activePin)}
+                >
+                  Reject
+                </button>
+              </span>
+            </div>
+          ))
+        )}
+      </section>
+      {pinError && <p className={error}>{pinError}</p>}
+    </>
+  );
+}
+
+const OA_ADMIN_PIN = '1234';
+
+function JukeboxPanel({ state, isHost }: { state: ReturnType<typeof useParty>; isHost: boolean }) {
+  const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
+  const [videoId, setVideoId] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [activePin, setActivePin] = useState<string | undefined>(undefined);
+  const [pinError, setPinError] = useState('');
+
+  const canModerate = isHost || Boolean(activePin);
+  const accountKey = state.you?.userId || state.you?.memberId || '';
+  const pending = state.queue.pendingRequests ?? [];
+  const upcoming = state.queue.items.slice(Math.max(0, state.queue.index + 1));
+
+  const submitRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+    const rawId = videoId.trim();
+    const extractedId =
+      rawId.includes('v=') ? rawId.split('v=')[1].split('&')[0] : rawId || `oa-${Date.now()}`;
+    party.queueRequest({
+      videoId: extractedId,
+      title: cleanTitle,
+      artist: artist.trim() || 'OA Lab',
+      thumbnailUrl: null,
+      durationMs: null,
+      fromAutoplay: false,
+    });
+    setTitle('');
+    setArtist('');
+    setVideoId('');
+  };
+
+  const unlockPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === OA_ADMIN_PIN) {
+      setActivePin(pinInput.trim());
+      setPinError('');
+      setPinInput('');
+    } else {
+      setPinError('PIN admin salah.');
+    }
+  };
+
+  return (
+    <>
+      <h2 className={settingsUi.sectionHeader}>OA Jukebox · Request Lagu</h2>
+      <form className={settingsUi.group} onSubmit={submitRequest}>
+        <label className={settingsUi.controlRow}>
+          <span>Judul Lagu</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Contoh: Multo"
+            value={title}
+            onChange={(e) => setTitle(e.currentTarget.value)}
+          />
+        </label>
+        <label className={settingsUi.controlRow}>
+          <span>Artis</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Opsional"
+            value={artist}
+            onChange={(e) => setArtist(e.currentTarget.value)}
+          />
+        </label>
+        <label className={settingsUi.controlRow}>
+          <span>Link / Video ID</span>
+          <input
+            className={settingsUi.input}
+            placeholder="Opsional (YouTube link/ID)"
+            value={videoId}
+            onChange={(e) => setVideoId(e.currentTarget.value)}
+          />
+        </label>
+        <div className={settingsUi.row}>
+          <span className={settingsUi.rowDetail}>Request masuk ke daftar approval host/admin.</span>
+          <button className={primary} type="submit" disabled={!title.trim()}>
+            Request
+          </button>
+        </div>
+      </form>
+
+      <h2 className={settingsUi.sectionHeader}>Vote Antrean (1 Akun = 1 Vote)</h2>
+      <section className={settingsUi.group}>
+        {upcoming.length === 0 ? (
+          <div className={settingsUi.row}>
+            <span className={settingsUi.rowDetail}>Belum ada lagu di antrean berikutnya.</span>
+          </div>
+        ) : (
+          upcoming.map((item, idx) => {
+            const voters = item.voters ?? [];
+            const hasVoted = accountKey ? voters.includes(accountKey) : false;
+            const votes = item.voteCount ?? voters.length;
+            return (
+              <div key={`${item.videoId}-${idx}`} className={settingsUi.row}>
+                <span className={settingsUi.rowText}>
+                  <span>
+                    #{idx + 1} · {item.title}
+                  </span>
+                  <span className={settingsUi.rowDetail}>
+                    {item.artist || 'Unknown'} · {votes} vote
+                  </span>
+                </span>
+                <button
+                  className={primary}
+                  type="button"
+                  onClick={() => party.vote(item.videoId)}
+                >
+                  {hasVoted ? `Voted (${votes})` : `Vote (${votes})`}
+                </button>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      <h2 className={settingsUi.sectionHeader}>Admin Approval (PIN)</h2>
+      <section className={settingsUi.group}>
+        {!canModerate ? (
+          <form className={settingsUi.controlRow} onSubmit={unlockPin}>
+            <span>PIN Admin</span>
+            <span className="flex gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                className="w-[100px] rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] text-center type-body text-primary"
+                placeholder="PIN"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.currentTarget.value)}
+              />
+              <button className={primary} type="submit">
+                Buka
+              </button>
+            </span>
+          </form>
+        ) : pending.length === 0 ? (
+          <div className={settingsUi.row}>
+            <span className={settingsUi.rowDetail}>Tidak ada request lagu menunggu approval.</span>
+          </div>
+        ) : (
+          pending.map((req) => (
+            <div key={req.id} className={settingsUi.row}>
+              <span className={settingsUi.rowText}>
+                <span>{req.track.title}</span>
+                <span className={settingsUi.rowDetail}>
+                  {req.track.artist || 'Unknown'} · req: {req.requestedByName}
+                </span>
+              </span>
+              <span className="flex gap-2">
+                <button
+                  className={primary}
+                  type="button"
+                  onClick={() => party.queueRequestApprove(req.id, false, activePin)}
+                >
+                  Approve
+                </button>
+                <button
+                  className="flex-none rounded-pill bg-quaternary px-3 py-1.5 type-body-emphasized text-red"
+                  type="button"
+                  onClick={() => party.queueRequestReject(req.id, activePin)}
+                >
+                  Reject
+                </button>
+              </span>
+            </div>
+          ))
+        )}
+      </section>
+      {pinError && <p className={error}>{pinError}</p>}
     </>
   );
 }

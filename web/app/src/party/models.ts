@@ -13,6 +13,8 @@ export interface PartyTrack {
   durationMs: number | null;
   /** Preserves the queue's shared manual/AutoPlay boundary. */
   fromAutoplay: boolean;
+  voteCount?: number;
+  voters?: string[];
 }
 
 export interface PartyMember {
@@ -50,10 +52,19 @@ export interface PartyPlayback {
   updatedAtMs: number;
 }
 
+export interface PartySongRequest {
+  id: string;
+  track: PartyTrack;
+  requestedBy: string;
+  requestedByName: string;
+  createdAtMs: number;
+}
+
 export interface PartyQueue {
   seq: number;
   index: number;
   items: PartyTrack[];
+  pendingRequests?: PartySongRequest[];
 }
 
 export interface PartySnapshot {

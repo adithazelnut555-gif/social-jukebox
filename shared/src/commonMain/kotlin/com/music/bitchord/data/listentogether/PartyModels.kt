@@ -32,6 +32,8 @@ data class PartyTrack(
     val durationMs: Long? = null,
     /** Preserves the queue's shared manual/AutoPlay section boundary. */
     val fromAutoplay: Boolean = false,
+    val voteCount: Int = 0,
+    val voters: List<String> = emptyList(),
 )
 
 /** One signed-in device in the party, as every other device sees it. */
@@ -104,10 +106,20 @@ data class PartyPlayback(
  * with until somebody presses something.
  */
 @Serializable
+data class PartySongRequest(
+    val id: String = "",
+    val track: PartyTrack,
+    val requestedBy: String = "",
+    val requestedByName: String = "",
+    val createdAtMs: Long = 0,
+)
+
+@Serializable
 data class PartyQueue(
     val seq: Long = 0,
     val index: Int = -1,
     val items: List<PartyTrack> = emptyList(),
+    val pendingRequests: List<PartySongRequest> = emptyList(),
 )
 
 @Serializable

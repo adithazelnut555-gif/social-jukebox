@@ -1042,6 +1042,14 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	}
 }
 
+func canModerateQueue(p *party.Party, member *party.Member, frame map[string]interface{}) bool {
+	if member.IsHost {
+		return true
+	}
+	pin, _ := frame["adminPin"].(string)
+	return pin != "" && pin == "1234"
+}
+
 func applyControl(p *party.Party, member *party.Member, action string, frame map[string]interface{}) (bool, string, string) {
 	// Enforced here rather than left to the clients. An app that hides its own
 	// next button is a courtesy; this is what actually stops a listener's
@@ -1203,6 +1211,54 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 			return false, "invalid_autoplay", "AutoPlay must be enabled or disabled."
 		}
 		p.Playback.SetAutoplay(&member.MemberId, enabled)
+		return true, "", ""
+
+	case protocol.ActionQueueRequest:
+		trackMap, _ := frame["track"].(map[string]interface{})
+		tr := party.TrackFromWire(trackMap)
+		if _, err := p.RequestSong(member, tr); err != nil {
+			pe := err.(*party.PartyError)
+			return false, pe.Code, pe.Message
+		}
+		p.Playback.TouchQueue(&member.MemberId)
+		return true, "", ""
+
+	case protocol.ActionQueueRequestApprove:
+		reqID, _ := frame["requestId"].(string)
+		if reqID == "" {
+			reqID, _ = frame["id"].(string)
+		}
+		playNext, _ := frame["playNext"].(bool)
+		if !canModerateQueue(p, member, frame) {
+		return false, "admin_pin_required", "Admin PIN required to approve requests."
+	}
+	if _, err := p.ApproveRequest(&party.Member{MemberId: member.MemberId, IsHost: true}, reqID, playNext); err != nil {
+			pe := err.(*party.PartyError)
+			return false, pe.Code, pe.Message
+		}
+		return true, "", ""
+
+	case protocol.ActionQueueRequestReject:
+		reqID, _ := frame["requestId"].(string)
+		if reqID == "" {
+			reqID, _ = frame["id"].(string)
+		}
+		if !canModerateQueue(p, member, frame) {
+		return false, "admin_pin_required", "Admin PIN required to reject requests."
+	}
+	if err := p.RejectRequest(&party.Member{MemberId: member.MemberId, IsHost: true}, reqID); err != nil {
+			pe := err.(*party.PartyError)
+			return false, pe.Code, pe.Message
+		}
+		p.Playback.TouchQueue(&member.MemberId)
+		return true, "", ""
+
+	case protocol.ActionQueueVote:
+		videoID, _ := frame["videoId"].(string)
+		if _, _, err := p.VoteTrack(member, videoID); err != nil {
+			pe := err.(*party.PartyError)
+			return false, pe.Code, pe.Message
+		}
 		return true, "", ""
 
 	case protocol.ActionSetHostOnlyControl:

@@ -1149,6 +1149,22 @@ object ListenTogether {
     fun setHostOnlyControl(enabled: Boolean) =
         control("setHostOnlyControl") { put("enabled", enabled) }
 
+    fun approveRequest(requestId: String, playNext: Boolean = false) =
+        control("queueRequestApprove") {
+            put("requestId", requestId)
+            put("playNext", playNext)
+        }
+
+    fun rejectRequest(requestId: String) =
+        control("queueRequestReject") {
+            put("requestId", requestId)
+        }
+
+    fun vote(videoId: String) =
+        control("vote") {
+            put("videoId", videoId)
+        }
+
     private fun control(action: String, body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) {
         val frame = buildJsonObject {
             put("type", "control")
