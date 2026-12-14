@@ -533,6 +533,7 @@ type Party struct {
 	// seconds. It travels with MaxMembers on the members frame instead, which
 	// is only sent when something about the membership actually changes.
 	HostOnlyControl bool
+	Persistent      bool
 	CreatedAtMs     int64
 	TouchedAtMs     int64
 	EmptySinceMs    *int64
@@ -772,6 +773,9 @@ func (p *Party) ExpiredMembers(now int64) []*Member {
 }
 
 func (p *Party) IsExpired(now int64) bool {
+	if p.Persistent {
+		return false
+	}
 	if now-p.CreatedAtMs > config.PartyMaxAgeMs {
 		return true
 	}
@@ -941,4 +945,47 @@ func randomToken(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+func (s *PartyStore) allocPersistentCodeLocked() (string, error) {
+	for i := 0; i < 12; i++ {
+		code := codes.NewCode()
+		if _, exists := s.parties[code]; !exists {
+			return code, nil
+		}
+	}
+	return "", NewPartyError(503, "code_exhausted", "Could not allocate a party code.")
+}
+
+func (s *PartyStore) CreatePersistent() (*Party, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	code, err := s.allocPersistentCodeLocked()
+	if err != nil {
+		return nil, err
+	}
+	p := NewPartyWithMaxMembers(code, config.MaxMembers)
+	p.Persistent = true
+	s.parties[code] = p
+	return p, nil
+}
+
+func (s *PartyStore) RotatePersistent(currentCode string) (*Party, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	norm := codes.Normalise(currentCode)
+	if norm != "" {
+		delete(s.parties, norm)
+	}
+
+	code, err := s.allocPersistentCodeLocked()
+	if err != nil {
+		return nil, err
+	}
+	p := NewPartyWithMaxMembers(code, config.MaxMembers)
+	p.Persistent = true
+	s.parties[code] = p
+	return p, nil
 }

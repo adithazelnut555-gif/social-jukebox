@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"net/url"
 	"sort"
 	"strings"
@@ -63,6 +64,8 @@ func main() {
 	mux.HandleFunc("GET /api/parties/{code}/preview", handlePreviewParty)
 	mux.HandleFunc("POST /api/parties/{code}/leave", handleLeaveParty)
 	mux.HandleFunc("POST /api/parties/{code}/request", handleWebSongRequest)
+	mux.HandleFunc("POST /api/room/persistent", handleCreatePersistentRoom)
+	mux.HandleFunc("POST /api/room/rotate", handleRotatePersistentRoom)
 
 	// Open-app counter
 	mux.HandleFunc("POST /api/presence", handlePresence)
@@ -1464,5 +1467,69 @@ func handleWebSongRequest(w http.ResponseWriter, r *http.Request) {
 		"title":     title,
 		"artist":    artist,
 		"requester": requester,
+	})
+}
+
+func hostSecretKey() string {
+	s := strings.TrimSpace(os.Getenv("HOST_SECRET"))
+	if s == "" {
+		return "rahasia-host"
+	}
+	return s
+}
+
+func checkHostSecret(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("X-Host-Secret") != hostSecretKey() {
+		jsonError(w, http.StatusUnauthorized, "unauthorized", "Host secret is invalid.")
+		return false
+	}
+	return true
+}
+
+func handleCreatePersistentRoom(w http.ResponseWriter, r *http.Request) {
+	if !checkHostSecret(w, r) {
+		return
+	}
+	p, err := store.CreatePersistent()
+	if err != nil {
+		if pe, ok := err.(*party.PartyError); ok {
+			jsonError(w, pe.Status, pe.Code, pe.Message)
+			return
+		}
+		jsonError(w, http.StatusInternalServerError, "server_error", "Failed to create persistent room.")
+		return
+	}
+	jsonResponse(w, http.StatusCreated, map[string]interface{}{
+		"ok":          true,
+		"code":        p.Code,
+		"persistent":  true,
+		"invite_path": "/invite/" + p.Code,
+	})
+}
+
+func handleRotatePersistentRoom(w http.ResponseWriter, r *http.Request) {
+	if !checkHostSecret(w, r) {
+		return
+	}
+	var req struct {
+		CurrentCode string `json:"current_code"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	p, err := store.RotatePersistent(req.CurrentCode)
+	if err != nil {
+		if pe, ok := err.(*party.PartyError); ok {
+			jsonError(w, pe.Status, pe.Code, pe.Message)
+			return
+		}
+		jsonError(w, http.StatusInternalServerError, "server_error", "Failed to rotate persistent room.")
+		return
+	}
+	jsonResponse(w, http.StatusOK, map[string]interface{}{
+		"ok":           true,
+		"current_code": codes.Normalise(req.CurrentCode),
+		"code":         p.Code,
+		"persistent":   true,
+		"invite_path":  "/invite/" + p.Code,
 	})
 }
