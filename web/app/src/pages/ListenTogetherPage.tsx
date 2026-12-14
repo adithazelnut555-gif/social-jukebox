@@ -16,8 +16,11 @@ import {
   partyServer,
   partySettings,
   previewParty,
+  resolveSongQuery,
   savePartySettings,
+  submitSongRequest,
   useParty,
+  type ResolvedSongCandidate,
 } from '@/party/listenTogether';
 import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
@@ -274,6 +277,7 @@ function InParty() {
         )}
       </section>
       {locked && <p className={settingsUi.footer}>The host controls the music in this party. You can still pause your own device.</p>}
+      {state.code && <SongRequestBox code={state.code} serverUrl={partyServer()} />}
 
       {state.activity.length > 0 && (
         <>
