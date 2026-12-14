@@ -280,7 +280,8 @@ function InParty() {
       </section>
       {locked && <p className={settingsUi.footer}>The host controls the music in this party. You can still pause your own device.</p>}
       {state.code && <SongRequestBox code={state.code} serverUrl={partyServer()} />}
-      <PersistentRoomControls activeCode={state.code} serverUrl={partyServer()} />
+      {isHost && <PersistentRoomControls activeCode={state.code} serverUrl={partyServer()} />}
+      {!isHost && <p className={settingsUi.footer}>You can request songs in the box above; playback and room controls stay with the host.</p>}
 
       {state.activity.length > 0 && (
         <>
