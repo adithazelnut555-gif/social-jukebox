@@ -570,3 +570,46 @@ export function messageOf(error: unknown): string {
 }
 
 export const QUEUE_EMPTY = EMPTY_QUEUE;
+
+export interface ResolvedSongCandidate {
+  title: string;
+  artist: string;
+}
+
+export interface ResolveSongResponse {
+  ok: boolean;
+  looks_like_lyric: boolean;
+  search_query: string;
+  candidates: ResolvedSongCandidate[];
+}
+
+export async function resolveSongQuery(query: string, serverUrl?: string | null): Promise<ResolveSongResponse> {
+  const base = sanitizeServerUrl(serverUrl) ?? DEFAULT_SERVER;
+  return request<ResolveSongResponse>(`${base}/api/resolve-song`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+}
+
+export async function submitSongRequest(params: {
+  code: string;
+  title?: string;
+  artist?: string;
+  query?: string;
+  requester?: string;
+  serverUrl?: string | null;
+}): Promise<void> {
+  const cleanRoom = cleanCode(params.code);
+  const base = sanitizeServerUrl(params.serverUrl) ?? DEFAULT_SERVER;
+  await request<unknown>(`${base}/api/parties/${cleanRoom}/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: params.title ?? '',
+      artist: params.artist ?? '',
+      query: params.query ?? '',
+      requester: params.requester ?? 'Web Guest',
+    }),
+  });
+}
