@@ -66,6 +66,7 @@ func main() {
 	mux.HandleFunc("POST /api/parties/{code}/request", handleWebSongRequest)
 	mux.HandleFunc("POST /api/room/persistent", handleCreatePersistentRoom)
 	mux.HandleFunc("POST /api/room/rotate", handleRotatePersistentRoom)
+	mux.HandleFunc("POST /api/resolve-song", handleResolveSong)
 
 	// Open-app counter
 	mux.HandleFunc("POST /api/presence", handlePresence)
@@ -1531,5 +1532,65 @@ func handleRotatePersistentRoom(w http.ResponseWriter, r *http.Request) {
 		"code":         p.Code,
 		"persistent":   true,
 		"invite_path":  "/invite/" + p.Code,
+	})
+}
+
+type resolvedSongCandidate struct {
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
+}
+
+func handleResolveSong(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query string `json:"query"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, http.StatusBadRequest, "bad_request", "Invalid JSON payload.")
+		return
+	}
+
+	parsed := ParseSongQuery(req.Query)
+	if parsed.Cleaned == "" {
+		jsonError(w, http.StatusBadRequest, "empty_query", "Query is required.")
+		return
+	}
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	apiURL := "https://itunes.apple.com/search?media=music&entity=song&limit=5&term=" + url.QueryEscape(parsed.SearchQuery)
+	resp, err := client.Get(apiURL)
+	candidates := []resolvedSongCandidate{}
+
+	if err == nil && resp != nil {
+		defer resp.Body.Close()
+		var payload struct {
+			Results []struct {
+				TrackName  string `json:"trackName"`
+				ArtistName string `json:"artistName"`
+			} `json:"results"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&payload) == nil {
+			for _, item := range payload.Results {
+				if item.TrackName != "" {
+					candidates = append(candidates, resolvedSongCandidate{
+						Title:  item.TrackName,
+						Artist: item.ArtistName,
+					})
+				}
+			}
+		}
+	}
+
+	if len(candidates) == 0 {
+		candidates = append(candidates, resolvedSongCandidate{
+			Title:  parsed.Cleaned,
+			Artist: "",
+		})
+	}
+
+	jsonResponse(w, http.StatusOK, map[string]interface{}{
+		"ok":               true,
+		"looks_like_lyric": parsed.LooksLikeLyric,
+		"search_query":     parsed.SearchQuery,
+		"candidates":       candidates,
 	})
 }
