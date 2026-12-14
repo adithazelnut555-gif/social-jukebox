@@ -613,3 +613,47 @@ export async function submitSongRequest(params: {
     }),
   });
 }
+
+export interface PersistentRoomResponse {
+  ok: boolean;
+  code: string;
+  current_code?: string;
+  persistent: boolean;
+  invite_path: string;
+}
+
+export async function setPersistentRoom(params: {
+  code?: string;
+  hostSecret?: string;
+  serverUrl?: string | null;
+}): Promise<PersistentRoomResponse> {
+  const base = sanitizeServerUrl(params.serverUrl) ?? DEFAULT_SERVER;
+  const secret = (params.hostSecret ?? '').trim() || 'rahasia-host';
+  const clean = params.code ? cleanCode(params.code) : '';
+  return request<PersistentRoomResponse>(`${base}/api/room/persistent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Host-Secret': secret,
+    },
+    body: JSON.stringify(clean ? { code: clean } : {}),
+  });
+}
+
+export async function rotatePersistentRoom(params: {
+  currentCode: string;
+  hostSecret?: string;
+  serverUrl?: string | null;
+}): Promise<PersistentRoomResponse> {
+  const base = sanitizeServerUrl(params.serverUrl) ?? DEFAULT_SERVER;
+  const secret = (params.hostSecret ?? '').trim() || 'rahasia-host';
+  const currentCode = cleanCode(params.currentCode);
+  return request<PersistentRoomResponse>(`${base}/api/room/rotate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Host-Secret': secret,
+    },
+    body: JSON.stringify({ current_code: currentCode }),
+  });
+}

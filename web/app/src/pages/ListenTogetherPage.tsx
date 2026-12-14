@@ -17,7 +17,9 @@ import {
   partySettings,
   previewParty,
   resolveSongQuery,
+  rotatePersistentRoom,
   savePartySettings,
+  setPersistentRoom,
   submitSongRequest,
   useParty,
   type ResolvedSongCandidate,
@@ -278,6 +280,7 @@ function InParty() {
       </section>
       {locked && <p className={settingsUi.footer}>The host controls the music in this party. You can still pause your own device.</p>}
       {state.code && <SongRequestBox code={state.code} serverUrl={partyServer()} />}
+      <PersistentRoomControls activeCode={state.code} serverUrl={partyServer()} />
 
       {state.activity.length > 0 && (
         <>
