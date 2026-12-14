@@ -55,7 +55,6 @@ var ControlActions = map[string]bool{
 	ActionSeek:        true,
 	ActionSetTrack:    true,
 	ActionSetQueue:    true,
-	ActionQueueAdd:    true,
 	ActionQueueRemove: true,
 	ActionQueueClear:  true,
 	ActionQueueMove:   true,
