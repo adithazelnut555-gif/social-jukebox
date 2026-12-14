@@ -1411,6 +1411,7 @@ func heartbeatPass() {
 type webSongRequestPayload struct {
 	Title     string `json:"title"`
 	Artist    string `json:"artist"`
+	Query     string `json:"query"`
 	Requester string `json:"requester"`
 }
 
@@ -1432,8 +1433,12 @@ func handleWebSongRequest(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(payload.Title)
 	artist := strings.TrimSpace(payload.Artist)
 	requester := strings.TrimSpace(payload.Requester)
+	parsed := ParseSongQuery(payload.Query)
+	if title == "" && parsed.Cleaned != "" {
+		title = parsed.Cleaned
+	}
 	if title == "" {
-		jsonError(w, http.StatusBadRequest, "missing_title", "Song title is required.")
+		jsonError(w, http.StatusBadRequest, "missing_title", "Song title or query is required.")
 		return
 	}
 	if len(title) > 200 {
